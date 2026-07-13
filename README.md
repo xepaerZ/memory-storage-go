@@ -48,7 +48,9 @@ func main() {
 ```
 
 `memory_storage_go.WithCleanupInterval(5 * time.Minute)` - устанавливает интервал очистки
+
 `memory_storage_go.WithMaxSize(1024)` - устанавливает размер кеша. Если хотите явно указать отсутствие лимита по размеру кеша, то ставьте 0
+
 `memory_storage_go.WithUpdateTTL(5 * time.Minute)` - устанавливает время на которое нужно обновить элемент с авто обновлением
 
 > [!NOTE]
