@@ -17,6 +17,7 @@ type Cache struct {
 	items           map[string]*ms.CacheItem
 	head            *ms.CacheItem
 	tail            *ms.CacheItem
+	freeItem        *ms.CacheItem
 }
 
 func NewCache(ctx context.Context, opt ...func(*Cache)) (*Cache, error) {
@@ -38,6 +39,10 @@ func NewCache(ctx context.Context, opt ...func(*Cache)) (*Cache, error) {
 
 	if cache.capacity < 0 {
 		return nil, ms.ErrInvalidCapacity
+	}
+
+	if cache.capacity > 0 {
+		cache.items = make(map[string]*ms.CacheItem, cache.capacity)
 	}
 
 	if cache.updateTTL <= 0 {
@@ -95,14 +100,24 @@ func (c *Cache) Set(key string, val interface{}, ttl time.Duration, autoUpdateTT
 		c.ejectTail()
 	}
 
-	newNode := &ms.CacheItem{
-		Key:           key,
-		AutoUpdateTTL: autoUpdateTTL,
-		Value:         val,
-		ExpiresAt:     expiresAt,
+	var newItem *ms.CacheItem
+	if c.freeItem != nil {
+		newItem = c.freeItem
+		c.freeItem = c.freeItem.Next
+
+		newItem.Next = nil
+		newItem.Prev = nil
+	} else {
+		newItem = &ms.CacheItem{}
 	}
-	c.items[key] = newNode
-	c.addToHead(newNode)
+
+	newItem.Key = key
+	newItem.Value = val
+	newItem.AutoUpdateTTL = autoUpdateTTL
+	newItem.ExpiresAt = expiresAt
+
+	c.items[key] = newItem
+	c.addToHead(newItem)
 	return nil
 }
 
@@ -214,6 +229,15 @@ func (c *Cache) moveToHead(item *ms.CacheItem) {
 func (c *Cache) removeAndEjectItem(item *ms.CacheItem) {
 	c.removeItem(item)
 	delete(c.items, item.Key)
+
+	var zeroKey string
+	var zeroValue interface{}
+	item.Key = zeroKey
+	item.Value = zeroValue
+
+	item.Next = c.freeItem
+	item.Prev = nil
+	c.freeItem = item
 }
 
 func (c *Cache) ejectTail() {
